@@ -1,24 +1,27 @@
-//
-//  ContentView.swift
-//  cGEM
-//
-//  Created by Madeleine McSwain on 6/17/26.
-//
+
 
 import SwiftUI
+import Charts
 
 struct ContentView: View {
-    var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
-    }
-}
+    @StateObject private var ble = BLEManager()
+    @State private var selectedTab = 0 // Tracks the active tab index
 
-#Preview {
-    ContentView()
+
+    var body: some View {
+        TabView {
+            HomeView()
+                .tabItem { Label("Home", systemImage: "house")}
+                .tag(0)
+            DevicesView(ble: ble)
+                .tabItem { Label("Devices", systemImage: "iphone.gen2.radiowaves.left.and.right")}
+                .tag(1)
+            /*SettingsView()
+                .tabItem { Label("Settings", systemImage: "gearshape")}
+                .tag(2)*/
+            AccountView()
+                .tabItem { Label("Account", systemImage: "person.fill")}
+                .tag(2)
+        }
+    }
 }
