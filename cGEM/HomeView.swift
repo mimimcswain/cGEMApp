@@ -8,24 +8,15 @@ private struct ChartPoint: Identifiable {
 }
 
 struct HomeView: View {
-    @State private var selectedScopeHours = 3
     @State private var chartPoints: [ChartPoint] = []
-
-    private var scopeCutoffDate: Date {
-        Date().addingTimeInterval(-Double(selectedScopeHours) * 3600)
-    }
-
-    private var visibleChartPoints: [ChartPoint] {
-        chartPoints.filter { $0.timestamp >= scopeCutoffDate }
-    }
 
     private var latestConcentration: Double? {
         chartPoints.last?.value
     }
 
-    /// Tight y-scale around visible data so small concentration swings are readable.
+    /// Tight y-scale around data so small concentration swings are readable.
     private var yDomain: ClosedRange<Double> {
-        let values = visibleChartPoints.map(\.value)
+        let values = chartPoints.map(\.value)
         guard let minValue = values.min(), let maxValue = values.max() else {
             return 0...16
         }
@@ -33,6 +24,14 @@ struct HomeView: View {
         let span = max(maxValue - minValue, 0.1)
         let padding = span * 0.15
         return (minValue - padding)...(maxValue + padding)
+    }
+
+    private var xDomain: ClosedRange<Date>? {
+        guard let first = chartPoints.first?.timestamp,
+              let last = chartPoints.last?.timestamp else {
+            return nil
+        }
+        return first...last
     }
 
     var body: some View {
@@ -57,32 +56,8 @@ struct HomeView: View {
                     }
 
                     VStack {
-                        HStack(spacing: 8) {
-                            ForEach([3, 6, 12, 24], id: \.self) { hours in
-                                Button("\(hours)") {
-                                    selectedScopeHours = hours
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(
-                                    selectedScopeHours == hours ? Color.white : Color.blue
-                                )
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 12)
-                                .background(
-                                    Capsule().fill(
-                                        selectedScopeHours == hours
-                                            ? Color.blue
-                                            : Color.blue.opacity(0.12)
-                                    )
-                                )
-                            }
-
-                            Spacer()
-                        }
-                        .padding(.bottom, 8)
-
                         Chart {
-                            ForEach(visibleChartPoints) { point in
+                            ForEach(chartPoints) { point in
                                 LineMark(
                                     x: .value("Time", point.timestamp),
                                     y: .value("Concentration", point.value)
@@ -99,7 +74,7 @@ struct HomeView: View {
                                 .lineStyle(StrokeStyle(lineWidth: 2))
                         }
                         .chartYScale(domain: yDomain)
-                        .chartXScale(domain: scopeCutoffDate...Date())
+                        .chartXScale(domain: xDomain ?? Date()...Date())
                         .chartXAxis {
                             AxisMarks(values: .automatic) { _ in
                                 AxisGridLine()
