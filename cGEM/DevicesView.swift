@@ -19,25 +19,32 @@ struct DevicesView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Section("Connected Devices") {
-                    if ble.connectedDevices.isEmpty {
-                        Text("No connected devices")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(ble.connectedDevices, id: \.identifier) { device in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(device.name ?? "Unknown Device")
-                                    .font(.headline)
-
-                                Text(device.identifier.uuidString)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                Section("My Devices") {
+                    ForEach(CGEMDevice.allCases) { device in
+                        deviceRow(device: device)
                     }
                 }
             }
             .navigationTitle("Devices")
+        }
+    }
+
+    @ViewBuilder
+    private func deviceRow(device: CGEMDevice) -> some View {
+        Button {
+            ble.connect(to: device)
+        } label: {
+            HStack {
+                Text(device.displayName)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Text(ble.connectionStatus(for: device))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

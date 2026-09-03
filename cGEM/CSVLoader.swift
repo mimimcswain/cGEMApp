@@ -5,51 +5,53 @@
 //  Created by Madeleine McSwain on 7/2/26.
 //
 
-
 import Foundation
 
-class CSVLoader {
+struct CSVSample: Identifiable {
+    let id = UUID()
+    /// Elapsed time from the start of the CSV, in hours.
+    let elapsedHours: Double
+    /// Concentration in mM.
+    let concentration: Double
+}
 
-    static func loadSamples(from fileName: String) -> [CurrentSample] {
+enum CSVLoader {
 
+    static func loadSamples(from fileName: String) -> [CSVSample] {
         guard let path = Bundle.main.path(forResource: fileName, ofType: "csv") else {
-            print("CSV not found")
+            print("CSV not found: \(fileName).csv")
             return []
         }
 
         do {
-
-            let csv = try String(contentsOfFile: path)
-
+            let csv = try String(contentsOfFile: path, encoding: .utf8)
             let rows = csv.components(separatedBy: .newlines)
 
-            let start = Date()
-
-            var samples: [CurrentSample] = []
+            var samples: [CSVSample] = []
+            samples.reserveCapacity(max(rows.count - 1, 0))
 
             for row in rows.dropFirst() {
+                let trimmed = row.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { continue }
 
-                let columns = row.components(separatedBy: ",")
-
-                guard columns.count >= 2 else { continue }
-
-                let time = Double(columns[0]) ?? 0
-                let current = Double(columns[1]) ?? 0
+                let columns = trimmed.components(separatedBy: ",")
+                guard columns.count >= 2,
+                      let elapsedHours = Double(columns[0]),
+                      let concentration = Double(columns[1]) else {
+                    continue
+                }
 
                 samples.append(
-                    CurrentSample(
-                        current: current,
-                        elapsedMinutes: time
+                    CSVSample(
+                        elapsedHours: elapsedHours,
+                        concentration: concentration
                     )
                 )
             }
 
             return samples
-
         } catch {
-
-            print(error)
-
+            print("Failed to load CSV:", error)
             return []
         }
     }

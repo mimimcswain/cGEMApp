@@ -6,11 +6,13 @@
 //
 
 import SwiftUI
+import UserNotifications
 
 struct AccountView: View {
 
     @AppStorage("fullName") private var fullName = ""
     @AppStorage("email") private var email = ""
+    @AppStorage("notificationsEnabled") private var notificationsEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -55,7 +57,18 @@ struct AccountView: View {
                 }
 
                 Section("Preferences") {
-                    Toggle("Notifications", isOn: .constant(true))
+                    Toggle("Notifications", isOn: $notificationsEnabled)
+                        .onChange(of: notificationsEnabled) { _, isOn in
+                            guard isOn else { return }
+
+                            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                                if !granted {
+                                    DispatchQueue.main.async {
+                                        notificationsEnabled = false
+                                    }
+                                }
+                            }
+                        }
                     Toggle("Dark Mode", isOn: .constant(false))
                 }
 
@@ -72,3 +85,4 @@ struct AccountView: View {
         }
     }
 }
+

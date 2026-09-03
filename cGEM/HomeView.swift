@@ -1,179 +1,136 @@
 import SwiftUI
 import Charts
 
+private struct ChartPoint: Identifiable {
+    let id = UUID()
+    let timestamp: Date
+    let value: Double
+}
+
 struct HomeView: View {
+    @State private var selectedScopeHours = 3
+    @State private var chartPoints: [ChartPoint] = []
 
-    @StateObject private var ble = BLEManager()
-    @State private var csvSamples: [CurrentSample] = []
+    private var scopeCutoffDate: Date {
+        Date().addingTimeInterval(-Double(selectedScopeHours) * 3600)
+    }
 
-    // Convert current to concentration
-    private func concentration(from current: Double) -> Double {
-        (36.071 * current + 86.905) / 18.017
+    private var visibleChartPoints: [ChartPoint] {
+        chartPoints.filter { $0.timestamp >= scopeCutoffDate }
+    }
+
+    private var latestConcentration: Double? {
+        chartPoints.last?.value
     }
 
     var body: some View {
-
         ZStack {
             Color(.systemGroupedBackground)
                 .ignoresSafeArea()
-                .onAppear {
-                    csvSamples = CSVLoader.loadSamples(from: "sample_data")
-                }
 
             ScrollView {
                 VStack(spacing: 24) {
-
-                    // MARK: Header
-
                     VStack(spacing: 8) {
-
                         Text("cGEM")
                             .font(.title)
                             .fontWeight(.bold)
 
-                        if let current = ble.latestCurrent {
-
-                            Text(String(format: "%.2f mM",
-                                        current))   // concentration(from: current)
+                        if let concentration = latestConcentration {
+                            Text(String(format: "%.2f mM", concentration))
                                 .font(.system(size: 48, weight: .bold))
-
                         } else {
-
                             Text("--")
                                 .font(.system(size: 48, weight: .bold))
                         }
-
-                        /*Text("Concentration")
-                            .foregroundStyle(.secondary)
-                            .font(.title3)*/
-
                     }
 
-                    // MARK: Chart Card
-
                     VStack {
+                        HStack(spacing: 8) {
+                            ForEach([3, 6, 12, 24], id: \.self) { hours in
+                                Button("\(hours)") {
+                                    selectedScopeHours = hours
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(
+                                    selectedScopeHours == hours ? Color.white : Color.blue
+                                )
+                                .padding(.vertical, 6)
+                                .padding(.horizontal, 12)
+                                .background(
+                                    Capsule().fill(
+                                        selectedScopeHours == hours
+                                            ? Color.blue
+                                            : Color.blue.opacity(0.12)
+                                    )
+                                )
+                            }
+
+                            Spacer()
+                        }
+                        .padding(.bottom, 8)
 
                         Chart {
-
-                            // Draw line only when data exists
-                            //ForEach(ble.samples) { sample in
-                            ForEach(ble.samples.isEmpty ? csvSamples : ble.samples) { sample in
+                            ForEach(visibleChartPoints) { point in
                                 LineMark(
-                                    x: .value("Elapsed Time", sample.elapsedMinutes),
-                                    y: .value(
-                                        "Concentration",
-                                        sample.current  // concentration(from: sample.current)
-                                    )
+                                    x: .value("Time", point.timestamp),
+                                    y: .value("Concentration", point.value)
                                 )
                                 .foregroundStyle(.blue)
                             }
 
-                        }
-                        .chartYScale(domain: 3...8)
-                        .chartXAxis {
+                            RuleMark(y: .value("Low threshold", 3.9))
+                                .foregroundStyle(.red)
+                                .lineStyle(StrokeStyle(lineWidth: 2))
 
-                            /*AxisMarks(values: .automatic) { value in
+                            RuleMark(y: .value("High threshold", 14.0))
+                                .foregroundStyle(.yellow)
+                                .lineStyle(StrokeStyle(lineWidth: 2))
+                        }
+                        .chartYScale(domain: 0...16)
+                        .chartXScale(domain: scopeCutoffDate...Date())
+                        .chartXAxis {
+                            AxisMarks(values: .automatic) { _ in
                                 AxisGridLine()
                                 AxisTick()
                                 AxisValueLabel(
                                     format: .dateTime.hour().minute().second()
                                 )
-                            }*/
-                                AxisMarks(values: .automatic) { value in
-                                    AxisGridLine()
-                                    AxisTick()
-                                    AxisValueLabel {
-                                        if let minutes = value.as(Double.self) {
-                                            Text(String(format: "%.1f", minutes))
-                                        }
-                                    }
-                                }
-                            
+                            }
                         }
                         .chartYAxis {
                             AxisMarks(position: .leading)
                         }
                         .frame(height: 230)
-
                     }
                     .padding()
                     .background(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .shadow(color: .black.opacity(0.05),
-                            radius: 8)
-
-                    // MARK: Analytes
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        
-                        Text("ANALYTES")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                        
-                        VStack(spacing: 0) {
-                            
-                            analyteRow(icon: "drop.fill", title: "Glucose")
-                            Divider()
-                            
-                            analyteRow(icon: "sparkles", title: "Sodium")
-                            Divider()
-                            
-                            analyteRow(icon: "testtube.2", title: "pH")
-                            Divider()
-                            
-                            analyteRow(icon: "waveform.path.ecg", title: "Lactate")
-                            
-                        }
-                        
-                        .background(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        .shadow(color: .black.opacity(0.05),
-                                radius: 8)
-                    }
-
-                    // MARK: Buttons
-
-                    HStack(spacing: 20) {
-
-                        Button("Scan") {
-                            ble.startScan()
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button("Disconnect") {
-                            ble.disconnect()
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
+                    .shadow(color: .black.opacity(0.05), radius: 8)
                 }
                 .padding()
             }
         }
+        .onAppear {
+            loadCSVData()
+        }
     }
 
-    // MARK: Row
-
-    @ViewBuilder
-    private func analyteRow(icon: String,
-                            title: String) -> some View {
-
-        HStack {
-
-            Image(systemName: icon)
-                .foregroundStyle(.blue)
-                .font(.title2)
-                .frame(width: 35)
-
-            Text(title)
-                .font(.title3)
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .foregroundStyle(.gray)
+    private func loadCSVData() {
+        let samples = CSVLoader.loadSamples(from: "sample_data")
+        guard let lastElapsedHours = samples.last?.elapsedHours else {
+            chartPoints = []
+            return
         }
-        .padding()
+
+        // Align the CSV timeline so the final sample lands at "now".
+        // CSV `time` values are elapsed hours from the start of the file.
+        let now = Date()
+        chartPoints = samples.map { sample in
+            let hoursFromEnd = sample.elapsedHours - lastElapsedHours
+            return ChartPoint(
+                timestamp: now.addingTimeInterval(hoursFromEnd * 3600),
+                value: sample.concentration
+            )
+        }
     }
 }
