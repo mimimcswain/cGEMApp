@@ -23,6 +23,18 @@ struct HomeView: View {
         chartPoints.last?.value
     }
 
+    /// Tight y-scale around visible data so small concentration swings are readable.
+    private var yDomain: ClosedRange<Double> {
+        let values = visibleChartPoints.map(\.value)
+        guard let minValue = values.min(), let maxValue = values.max() else {
+            return 0...16
+        }
+
+        let span = max(maxValue - minValue, 0.1)
+        let padding = span * 0.15
+        return (minValue - padding)...(maxValue + padding)
+    }
+
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground)
@@ -86,7 +98,7 @@ struct HomeView: View {
                                 .foregroundStyle(.yellow)
                                 .lineStyle(StrokeStyle(lineWidth: 2))
                         }
-                        .chartYScale(domain: 0...16)
+                        .chartYScale(domain: yDomain)
                         .chartXScale(domain: scopeCutoffDate...Date())
                         .chartXAxis {
                             AxisMarks(values: .automatic) { _ in
