@@ -10,7 +10,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            HomeView()
+            HomeView(ble: ble)
                 .tabItem { Label("Home", systemImage: "house")}
                 .tag(0)
             DevicesView(ble: ble)

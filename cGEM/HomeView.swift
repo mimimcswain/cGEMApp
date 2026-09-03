@@ -2,16 +2,38 @@ import SwiftUI
 import Charts
 
 private struct ChartPoint: Identifiable {
-    let id = UUID()
+    let id: String
     let timestamp: Date
     let value: Double
 }
 
 struct HomeView: View {
-    @State private var chartPoints: [ChartPoint] = []
+    @ObservedObject var ble: BLEManager
+    @State private var csvPoints: [ChartPoint] = []
+
+    private func concentration(from current: Double) -> Double {
+        (36.071 * current + 86.905) / 18.017
+    }
+
+    private var livePoints: [ChartPoint] {
+        ble.samples.map { sample in
+            ChartPoint(
+                id: "ble-\(sample.id.uuidString)",
+                timestamp: sample.timestamp,
+                value: concentration(from: sample.current)
+            )
+        }
+    }
+
+    private var chartPoints: [ChartPoint] {
+        csvPoints + livePoints
+    }
 
     private var latestConcentration: Double? {
-        chartPoints.last?.value
+        if let current = ble.latestCurrent {
+            return concentration(from: current)
+        }
+        return chartPoints.last?.value
     }
 
     /// Tight y-scale around data so small concentration swings are readable.
@@ -27,10 +49,8 @@ struct HomeView: View {
     }
 
     private var xDomain: ClosedRange<Date>? {
-        guard let first = chartPoints.first?.timestamp,
-              let last = chartPoints.last?.timestamp else {
-            return nil
-        }
+        guard let first = chartPoints.first?.timestamp else { return nil }
+        let last = max(chartPoints.last?.timestamp ?? first, Date())
         return first...last
     }
 
@@ -105,16 +125,17 @@ struct HomeView: View {
     private func loadCSVData() {
         let samples = CSVLoader.loadSamples(from: "sample_data")
         guard let lastElapsedHours = samples.last?.elapsedHours else {
-            chartPoints = []
+            csvPoints = []
             return
         }
 
         // Align the CSV timeline so the final sample lands at "now".
-        // CSV `time` values are elapsed hours from the start of the file.
+        // Live BLE samples continue after that point with real timestamps.
         let now = Date()
-        chartPoints = samples.map { sample in
+        csvPoints = samples.enumerated().map { index, sample in
             let hoursFromEnd = sample.elapsedHours - lastElapsedHours
             return ChartPoint(
+                id: "csv-\(index)",
                 timestamp: now.addingTimeInterval(hoursFromEnd * 3600),
                 value: sample.concentration
             )
